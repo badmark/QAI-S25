@@ -54,6 +54,8 @@ echo "[QS25AI] Compiling libqpixel_jni.so for Galaxy S25 (Snapdragon 8 Elite Ory
 sed 's/<manifest /<manifest package="com.qs25ai.app" /' \
     "$ROOT_DIR/android/app/src/main/AndroidManifest.xml" > "$APK_WORK/AndroidManifest.xml"
 sed -i 's/android:name="\.MainActivity"/android:name="com.qpixelai.app.MainActivity"/' "$APK_WORK/AndroidManifest.xml"
+sed -i 's/android:name="\.QaiVoiceInteractionService"/android:name="com.qpixelai.app.QaiVoiceInteractionService"/' "$APK_WORK/AndroidManifest.xml"
+sed -i 's/android:name="\.QaiVoiceInteractionSessionService"/android:name="com.qpixelai.app.QaiVoiceInteractionSessionService"/' "$APK_WORK/AndroidManifest.xml"
 
 "$BT_DIR/aapt2" compile --dir "$ROOT_DIR/android/app/src/main/res" -o "$APK_WORK/res.zip"
 "$BT_DIR/aapt2" link \
@@ -78,6 +80,8 @@ javac --release 17 -cp "$ANDROID_JAR" -d "$APK_WORK/classes" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/Qwen4Runtime.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/ImageGenRuntime.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/OpenAiServer.java" \
+    "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiVoiceInteractionService.java" \
+    "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiVoiceInteractionSessionService.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/MainActivity.java"
 
 "$BT_DIR/d8" --min-api 34 --lib "$ANDROID_JAR" --output "$APK_WORK/dex" \
