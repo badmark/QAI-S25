@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/qai-logo.png" width="140" alt="Q AI Logo" />
+</p>
+
 # QAI-S25 — Pure C11 LLM Engine & On-Device Qwen4-35B-A3B App for Samsung Galaxy S25 (Qualcomm Snapdragon 8 Elite)
 
 **QAI-S25** is the Samsung Galaxy S25 fork of [`github.com/badmark/QAI-P11`](https://github.com/badmark/QAI-P11), engineered specifically for the **Qualcomm Snapdragon 8 Elite (SM8750-AC)** with:
