@@ -27,9 +27,9 @@ rm -rf "$APK_WORK"
 mkdir -p "$OUT_DIR/lib/arm64-v8a" "$APK_WORK/gen" "$APK_WORK/classes" "$APK_WORK/dex" "$ROOT_DIR/android/app/src/main/assets"
 
 # 1. Stage Qwen4-35B-A3B engine binary, stable-diffusion.cpp binary & BPE vocab
-NORD_SRC="/home/mark/tmp/qwen4-pack/nord-r13"
+NORD_SRC="${QWEN4_PACK_DIR:-$HOME/tmp/qwen4-pack}/nord-r13"
 SD_SRC="$ROOT_DIR/build/sd-android-arm64/bin/sd-cli"
-VOCAB_SRC="/home/mark/tmp/qwen4-phone/phone/chat/vocab.json.gz"
+VOCAB_SRC="${QWEN4_VOCAB_PATH:-$HOME/tmp/qwen4-phone/phone/chat/vocab.json.gz}"
 [ -f "$NORD_SRC" ]  && cp "$NORD_SRC"  "$OUT_DIR/lib/arm64-v8a/libqwen4_nord.so" && chmod 755 "$OUT_DIR/lib/arm64-v8a/libqwen4_nord.so"
 [ -f "$SD_SRC" ]    && cp "$SD_SRC"    "$OUT_DIR/lib/arm64-v8a/libqai_sd.so"     && chmod 755 "$OUT_DIR/lib/arm64-v8a/libqai_sd.so"
 [ -f "$VOCAB_SRC" ] && cp "$VOCAB_SRC" "$ROOT_DIR/android/app/src/main/assets/qwen4_vocab.json.gz"
