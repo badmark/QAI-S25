@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private static final int COL_TEXT_MUTED  = 0xFF94A3B8;
 
     private final Qwen4Runtime runtime = new Qwen4Runtime();
-    private final OpenAiServer apiServer = new OpenAiServer(runtime, "Pixel 11 Pro (Tensor G6)");
+    private final OpenAiServer apiServer = new OpenAiServer(runtime, "Galaxy S25 (Snapdragon 8 Elite)");
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     /* Multi-turn conversation token history (Qwen4 chat template) */
@@ -103,14 +103,14 @@ public class MainActivity extends Activity {
         titleCol.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText("QPixelAI");
+        title.setText("QS25AI");
         title.setTextColor(COL_TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         titleCol.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Qwen4-35B-A3B · Pixel 11 Pro");
+        subtitle.setText("Qwen4-35B-A3B · Galaxy S25 · SD 8 Elite");
         subtitle.setTextColor(COL_TEXT_MUTED);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         titleCol.addView(subtitle);

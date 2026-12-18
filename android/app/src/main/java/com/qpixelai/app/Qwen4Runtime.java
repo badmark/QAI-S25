@@ -21,7 +21,8 @@ import java.util.Map;
  * 24 GB model pack in /sdcard/Download/QPixelAI/qwen4-pack/.
  */
 public class Qwen4Runtime {
-    public static final String DEFAULT_PACK_DIR = "/sdcard/Download/QPixelAI/qwen4-pack";
+    public static final String DEFAULT_PACK_DIR = "/sdcard/Download/QS25AI/qwen4-pack";
+    public static final String FALLBACK_PACK_DIR = "/sdcard/Download/QPixelAI/qwen4-pack";
 
     public static final String[] REQUIRED_FILES = new String[] {
             "trunk-slim.gguf",
@@ -91,6 +92,9 @@ public class Qwen4Runtime {
 
     public static PackStatus inspectPack(String path) {
         File dir = new File(path);
+        if (!dir.isDirectory() && new File(FALLBACK_PACK_DIR).isDirectory()) {
+            dir = new File(FALLBACK_PACK_DIR);
+        }
         int found = 0;
         long bytes = 0;
         List<String> missing = new ArrayList<>();
@@ -133,15 +137,15 @@ public class Qwen4Runtime {
 
     public static int computeHotExperts(double availRamGb) {
         /*
-         * Size strictly from MemAvailable (NOT MemTotal) with ~5.8 GB reserved for
-         * fixed dense trunk + MTP + Java heap + Android LMKD safety margin so
-         * Android never OOM-kills the app on a 16 GB Pixel 11 Pro.
+         * Galaxy S25 (12 GB LPDDR5X, Snapdragon 8 Elite SM8750, One UI):
+         * Reserve ~4.8 GB for fixed dense trunk + MTP + One UI LMKD headroom;
+         * cap hot experts at [24, 64] and stream cold experts via S25 UFS 4.0 (~4 GB/s).
          */
         double slotGb = (843264.0 * 40.0) / 1e9;
-        int hot = (int) Math.floor((availRamGb - 5.8) / slotGb);
+        int hot = (int) Math.floor((availRamGb - 4.8) / slotGb);
         hot = (hot / 8) * 8;
-        if (hot < 48) hot = 48;
-        if (hot > 96) hot = 96;
+        if (hot < 24) hot = 24;
+        if (hot > 64) hot = 64;
         return hot;
     }
 
@@ -191,7 +195,8 @@ public class Qwen4Runtime {
         List<String> cmd = new ArrayList<>();
         cmd.add(exe.getAbsolutePath());
         cmd.add("-m"); cmd.add("trunk-slim.gguf");
-        cmd.add("-t"); cmd.add(String.valueOf(threads));
+        /* Snapdragon 8 Elite Oryon V2: 2x Prime (6,7 @ 4.47GHz) + 4x Perf (0,1,2,3 @ 3.53GHz) */
+        cmd.add("--cpus"); cmd.add("6,7,0,1,2,3");
         cmd.add("--experts"); cmd.add("qwen4-experts-nvq2-v3hi.nvq");
         cmd.add("--nvq-rank"); cmd.add("nvq-rank-chat.bin");
         cmd.add("--nvq-hot"); cmd.add(String.valueOf(hotExperts));

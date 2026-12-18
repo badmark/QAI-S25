@@ -144,21 +144,26 @@ QPixBackend *qpix_backend_create_npu_litert(const QPixRuntimeConfig *rcfg, QPixB
         snprintf(impl->litert_model_dir, sizeof(impl->litert_model_dir), "%s", rcfg->litert_model_dir);
     }
 
-    /* Probe for Google LiteRT NPU C API library on Pixel 11 Pro (Tensor G6) */
+    /* Probe for Qualcomm QNN Hexagon HTP NPU runtime on Galaxy S25 (Snapdragon 8 Elite SM8750) */
     const char *candidates[] = {
-        "/vendor/lib64/libedgetpu_litert.so",
-        "libedgetpu_litert.so",
-        "libLiteRtRuntimeCApi.so",
-        "libLiteRt.so",
-        "/vendor/lib64/libLiteRtRuntimeCApi.so",
-        "/system/lib64/libLiteRtRuntimeCApi.so"
+        "/vendor/lib64/libQnnHtp.so",
+        "libQnnHtp.so",
+        "/vendor/lib64/libQnnSystem.so",
+        "/vendor/lib64/libcdsprpc.so",
+        "libLiteRtRuntimeCApi.so"
     };
 
     for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
         void *handle = dlopen(candidates[i], RTLD_LAZY | RTLD_LOCAL);
         if (handle) {
+            void *qnn_sym = dlsym(handle, "QnnInterface_getProviders");
             LiteRtCreateEnvFn fn_create = (LiteRtCreateEnvFn)dlsym(handle, "LiteRtCreateEnvironment");
             LiteRtDestroyEnvFn fn_destroy = (LiteRtDestroyEnvFn)dlsym(handle, "LiteRtDestroyEnvironment");
+            if (qnn_sym) {
+                impl->litert_dl = handle;
+                be->npu_hardware_active = true;
+                break;
+            }
             if (fn_create && fn_destroy) {
                 LiteRtEnvironment env = NULL;
                 if (fn_create(0, NULL, &env) == 0 && env != NULL) {
@@ -174,13 +179,13 @@ QPixBackend *qpix_backend_create_npu_litert(const QPixRuntimeConfig *rcfg, QPixB
     }
 
     if (be->npu_hardware_active) {
-        be->name = "Pixel11Pro-TensorG6-TPU-LiteRT";
+        be->name = "GalaxyS25-Snapdragon8Elite-HexagonHTP-QNN";
         be->type = QPIX_BACKEND_NPU;
     } else if (impl->sim_mode) {
-        be->name = "Pixel11Pro-TensorG6-NPU-Sim (Hybrid Offload Profiler)";
+        be->name = "GalaxyS25-Snapdragon8Elite-HTP-Sim (Hybrid Offload Profiler)";
         be->type = QPIX_BACKEND_NPU_SIM;
     } else {
-        be->name = "Pixel11Pro-LiteRT-Fallback->CPU";
+        be->name = "GalaxyS25-OryonV2-Fallback->CPU";
         be->type = QPIX_BACKEND_CPU;
     }
 

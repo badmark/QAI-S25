@@ -125,8 +125,8 @@ QPixRuntimeConfig qpix_runtime_default(void) {
     QPixRuntimeConfig rcfg;
     memset(&rcfg, 0, sizeof(rcfg));
     rcfg.backend               = QPIX_BACKEND_AUTO;
-    rcfg.num_threads           = 0;     /* auto */
-    rcfg.ram_budget_mb         = 9728;  /* 9.5 GB usable RAM on 16 GB Pixel 11 Pro */
+    rcfg.num_threads           = 6;     /* 2x Oryon V2 Prime + 4x Performance (leave 2 Perf for One UI) */
+    rcfg.ram_budget_mb         = 6656;  /* 6.5 GB safe app RAM ceiling on 12 GB Galaxy S25 */
     rcfg.expert_cache_mb       = 0;     /* auto-size to fit within ram_budget_mb */
     rcfg.max_context_override  = 0;
     rcfg.top_k_override        = 0;
