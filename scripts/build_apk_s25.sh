@@ -86,7 +86,7 @@ cp "$APK_WORK/dex/classes.dex" "$APK_WORK/classes.dex"
 (cd "$OUT_DIR" && zip -q -0 -u "$APK_WORK/unsigned.apk" lib/arm64-v8a/libqpixel_jni.so lib/arm64-v8a/libqwen4_nord.so)
 
 ALIGNED_APK="$APK_WORK/aligned.apk"
-FINAL_APK="$OUT_DIR/QS25AI-s25-sd8elite-arm64.apk"
+FINAL_APK="$OUT_DIR/QAI-S25-arm64.apk"
 "$BT_DIR/zipalign" -f -p 4 "$APK_WORK/unsigned.apk" "$ALIGNED_APK"
 
 KEYSTORE="$OUT_DIR/debug.keystore"

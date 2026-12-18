@@ -1,6 +1,10 @@
-# QPixelAI — Pure C11 LLM Engine for Qwen4-35B-A3B on Pixel 11 Pro (16 GB RAM + Tensor G6 TPU/NPU)
+# QAI-S25 — Pure C11 LLM Engine & On-Device Qwen4-35B-A3B App for Samsung Galaxy S25 (Qualcomm Snapdragon 8 Elite)
 
-**QPixelAI** is a zero-dependency C11 large language model inference engine built from scratch around the **Qwen4-35B-A3B** hybrid architecture and engineered specifically to fit and run on a **Google Pixel 11 Pro (16 GB LPDDR5X RAM, Tensor G6 TPU/NPU, UFS 4.0)**.
+**QAI-S25** is the Samsung Galaxy S25 fork of [`github.com/badmark/QAI-P11`](https://github.com/badmark/QAI-P11), engineered specifically for the **Qualcomm Snapdragon 8 Elite (SM8750-AC)** with:
+- **Qualcomm Hexagon HTP NPU** (`libQnnHtp.so` / `libQnnSystem.so` / `libcdsprpc.so` via QNN)
+- **Qualcomm Oryon V2 CPU** (`-march=armv8.2-a+dotprod+fp16+i8mm`, pinned `--cpus 6,7,0,1,2,3` for 2× 4.47 GHz Prime + 4× 3.53 GHz Performance cores)
+- **12 GB LPDDR5X One UI LMKD-Safe RAM Budget** (`[24, 64]` hot experts in RAM + UFS 4.0 flash streaming)
+- **Built-in OpenAI-compatible HTTP API endpoint** (`/v1/chat/completions`, `/v1/models`, `/health`) with optional Bearer API key auth and SSE streaming.
 
 ---
 

@@ -21,7 +21,7 @@ import java.util.Map;
  * 24 GB model pack in /sdcard/Download/QPixelAI/qwen4-pack/.
  */
 public class Qwen4Runtime {
-    public static final String DEFAULT_PACK_DIR = "/sdcard/Download/QS25AI/qwen4-pack";
+    public static final String DEFAULT_PACK_DIR = "/sdcard/Download/QAI-S25/qwen4-pack";
     public static final String FALLBACK_PACK_DIR = "/sdcard/Download/QPixelAI/qwen4-pack";
 
     public static final String[] REQUIRED_FILES = new String[] {
