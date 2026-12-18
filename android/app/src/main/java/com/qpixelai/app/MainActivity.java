@@ -345,7 +345,7 @@ public class MainActivity extends Activity {
             setupStorageText.setTextColor(COL_GREEN);
             btnGrantStorage.setVisibility(View.GONE);
         } else {
-            setupStorageText.setText("⚠ Step 1: Grant 'All files access' so QPixelAI can read the 24 GB model pack");
+            setupStorageText.setText("⚠ Step 1: Grant 'All files access' so QAI-S25 can read the 24 GB model pack");
             setupStorageText.setTextColor(COL_AMBER);
             btnGrantStorage.setVisibility(View.VISIBLE);
         }
@@ -464,7 +464,7 @@ public class MainActivity extends Activity {
                     telemetryBar.setText(String.format(Locale.US,
                             "Qwen4-35B-A3B Ready · %d/256 hot experts in RAM · %.1f GB RAM",
                             runtime.getHotExperts(), runtime.getTotalRamGb()));
-                    addSystemNotice("Qwen4-35B-A3B is loaded and running locally on your Pixel 11 Pro. Ask anything!");
+                    addSystemNotice("Qwen4-35B-A3B is loaded and running locally on your Galaxy S25 (Snapdragon 8 Elite). Ask anything!");
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -515,7 +515,7 @@ public class MainActivity extends Activity {
             Qwen4Tokenizer tok = runtime.getTokenizer();
             if (!hasSystemPrompt) {
                 for (int id : Qwen4Tokenizer.ROLE_SYSTEM) conversationTokens.add(id);
-                conversationTokens.addAll(tok.encode("You are Qwen4, a helpful, concise AI assistant running locally on a Pixel 11 Pro."));
+                conversationTokens.addAll(tok.encode("You are Qwen4, a helpful, concise AI assistant running locally on a Samsung Galaxy S25 (Snapdragon 8 Elite)."));
                 conversationTokens.add(Qwen4Tokenizer.IM_END);
                 conversationTokens.add(Qwen4Tokenizer.NL);
                 hasSystemPrompt = true;
