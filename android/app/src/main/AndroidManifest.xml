@@ -94,5 +94,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Local on-device AI assistant and Wear OS bridge" />
         </service>
+
+        <provider
+            android:name="com.qpixelai.app.ApkContentProvider"
+            android:authorities="com.qs25ai.app.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
