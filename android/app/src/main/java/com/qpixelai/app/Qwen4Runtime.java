@@ -93,9 +93,6 @@ public class Qwen4Runtime {
 
     public static PackStatus inspectPack(String path) {
         File dir = new File(path);
-        if (!dir.isDirectory() && new File(FALLBACK_PACK_DIR).isDirectory()) {
-            dir = new File(FALLBACK_PACK_DIR);
-        }
         int found = 0;
         long bytes = 0;
         List<String> missing = new ArrayList<>();
@@ -138,12 +135,12 @@ public class Qwen4Runtime {
 
     public static int computeHotExperts(double availRamGb) {
         /*
-         * Galaxy S25 (12 GB LPDDR5X, Snapdragon 8 Elite SM8750, One UI):
-         * Reserve ~4.8 GB for fixed dense trunk + MTP + One UI LMKD headroom;
-         * cap hot experts at [24, 64] and stream cold experts via S25 UFS 4.0 (~4 GB/s).
+         * Size strictly from MemAvailable (NOT MemTotal) with ~5.8 GB reserved for
+         * fixed dense trunk + MTP + Java heap + Android LMKD safety margin so
+         * Android never OOM-kills the app on a 16 GB Pixel 11 Pro.
          */
         double slotGb = (843264.0 * 40.0) / 1e9;
-        int hot = (int) Math.floor((availRamGb - 4.8) / slotGb);
+        int hot = (int) Math.floor((availRamGb - 5.8) / slotGb);
         hot = (hot / 8) * 8;
         if (hot < 24) hot = 24;
         if (hot > 64) hot = 64;
@@ -196,8 +193,7 @@ public class Qwen4Runtime {
         List<String> cmd = new ArrayList<>();
         cmd.add(exe.getAbsolutePath());
         cmd.add("-m"); cmd.add("trunk-slim.gguf");
-        /* Snapdragon 8 Elite Oryon V2: 2x Prime (6,7 @ 4.47GHz) + 4x Perf (0,1,2,3 @ 3.53GHz) */
-        cmd.add("--cpus"); cmd.add("6,7,0,1,2,3");
+        cmd.add("-t"); cmd.add(String.valueOf(threads));
         cmd.add("--experts"); cmd.add("qwen4-experts-nvq2-v3hi.nvq");
         cmd.add("--nvq-rank"); cmd.add("nvq-rank-chat.bin");
         cmd.add("--nvq-hot"); cmd.add(String.valueOf(hotExperts));
@@ -274,6 +270,12 @@ public class Qwen4Runtime {
     }
 
     public void generate(List<Integer> promptIds, int maxNewTokens, StreamListener listener) {
+        generateWithImages(promptIds, null, maxNewTokens, listener);
+    }
+
+    public void generateWithImages(List<Integer> promptIds,
+                                   List<Qwen4VisionRuntime.ImageEmbedding> images,
+                                   int maxNewTokens, StreamListener listener) {
         synchronized (genLock) {
             if (!isReady()) {
                 listener.onError("Qwen4-35B-A3B is not loaded yet.");
@@ -281,7 +283,14 @@ public class Qwen4Runtime {
             }
             cancelled = false;
             try {
-                StringBuilder req = new StringBuilder(promptIds.size() * 7 + 32);
+                StringBuilder req = new StringBuilder(promptIds.size() * 7 + 128);
+                if (images != null) {
+                    for (Qwen4VisionRuntime.ImageEmbedding img : images) {
+                        if (img != null && img.embFile != null && img.embFile.isFile()) {
+                            req.append(img.toServeLine());
+                        }
+                    }
+                }
                 req.append("G ").append(maxNewTokens).append(' ').append(promptIds.size());
                 for (int id : promptIds) {
                     req.append(' ').append(id);
