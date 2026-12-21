@@ -61,6 +61,7 @@ sed -i 's/android:name="\.MainActivity"/android:name="com.qpixelai.app.MainActiv
 sed -i 's/android:name="\.QaiVoiceInteractionService"/android:name="com.qpixelai.app.QaiVoiceInteractionService"/' "$APK_WORK/AndroidManifest.xml"
 sed -i 's/android:name="\.QaiVoiceInteractionSessionService"/android:name="com.qpixelai.app.QaiVoiceInteractionSessionService"/' "$APK_WORK/AndroidManifest.xml"
 sed -i 's/android:name="\.QaiForegroundService"/android:name="com.qpixelai.app.QaiForegroundService"/' "$APK_WORK/AndroidManifest.xml"
+sed -i 's/android:name="\.BootReceiver"/android:name="com.qpixelai.app.BootReceiver"/' "$APK_WORK/AndroidManifest.xml"
 
 "$BT_DIR/aapt2" compile --dir "$ROOT_DIR/android/app/src/main/res" -o "$APK_WORK/res.zip"
 "$BT_DIR/aapt2" link \
@@ -81,7 +82,10 @@ echo "[QS25AI] Compiling Java UI, OpenAI API Server & Snapdragon 8 Elite Runtime
 javac --release 17 -cp "$ANDROID_JAR" -d "$APK_WORK/classes" \
     "$APK_WORK/gen/com/qs25ai/app/R.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiTheme.java" \
+    "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiIconView.java" \
+    "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiFaceView.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QaiOrbView.java" \
+    "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/BootReceiver.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/QPixelEngine.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/Qwen4Tokenizer.java" \
     "$ROOT_DIR/android/app/src/main/java/com/qpixelai/app/Qwen4VisionRuntime.java" \
