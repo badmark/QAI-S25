@@ -39,6 +39,7 @@
         android:label="@string/app_name"
         android:largeHeap="true"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <!-- Qualcomm Snapdragon 8 Elite Hexagon HTP / QNN NPU libraries (optional fallback to Oryon V2 NEON/i8mm) -->

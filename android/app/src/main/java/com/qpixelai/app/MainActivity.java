@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
     private static final int REQ_AUDIO_PERM = 2001;
     private static final int REQ_PICK_IMAGE = 2002;
 
-    /* Device identity constants (customized per fork: QAI-P11 vs QAI-S25) */
+    /* Device identity constants (customized per fork: QAI-P11 vs QAI-P9 vs QAI-S25) */
     private static final String APP_BRAND    = "QAI-S25";
     private static final String DEVICE_SHORT = "Galaxy S25 · SD 8 Elite";
     private static final String DEVICE_FULL  = "Samsung Galaxy S25 (Snapdragon 8 Elite)";
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private final Qwen4Runtime runtime = new Qwen4Runtime();
     private final ImageGenRuntime imageRuntime = new ImageGenRuntime();
     private OpenAiServer apiServer;
+    private QaiClusterManager clusterManager;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService imageExecutor = Executors.newSingleThreadExecutor();
 
@@ -136,6 +137,7 @@ public class MainActivity extends Activity {
     private TextView drawerApiSubtitle;
     private TextView drawerImgSubtitle;
     private TextView drawerVoiceSubtitle;
+    private TextView drawerClusterSubtitle;
     private Switch swAutoLoad;
     private Switch swBootLaunch;
     private Switch swTts;
@@ -146,6 +148,13 @@ public class MainActivity extends Activity {
     private Button dlgDlBtn;
     private Button dlgSelSdxs;
     private Button dlgSelTurbo;
+
+    /* Live references inside Device Cluster dialog (if open) */
+    private TextView dlgClusterPool;
+    private LinearLayout dlgClusterSpread;
+    private TextView dlgClusterPeerHdr;
+    private LinearLayout dlgClusterPeersList;
+    private AlertDialog dlgCluster;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -164,6 +173,17 @@ public class MainActivity extends Activity {
         imageRuntime.setSelectedModelKey(selectedImageModelKey);
         imageRuntime.setOutputDirPath(imageSaveDir);
         apiServer = new OpenAiServer(getApplicationContext(), runtime, imageRuntime, DEVICE_FULL);
+        clusterManager = new QaiClusterManager(getApplicationContext(), DEVICE_FULL);
+        clusterManager.setLocalPort(savedApiPort);
+        apiServer.setClusterNodeId(clusterManager.getLocalNodeId());
+        clusterManager.setListener(() -> runOnUiThread(() -> {
+            if (apiServer != null) {
+                apiServer.setClusterMeta(clusterManager.getLocalRole(), clusterManager.getPeers().size());
+            }
+            refreshDrawerState();
+            refreshClusterDialogUi();
+        }));
+        clusterManager.refreshAllPeersAsync();
 
         Window w = getWindow();
         w.setStatusBarColor(QaiTheme.BG_ABYSS);
@@ -659,6 +679,11 @@ public class MainActivity extends Activity {
                     closeDrawer();
                     showApiDialog();
                 });
+        drawerClusterSubtitle = addDrawerRowSubtitle(body, QaiIconView.Icon.TOOLS, QaiTheme.CYAN,
+                "Device Cluster", clusterManager.drawerSubtitle(), () -> {
+                    closeDrawer();
+                    showClusterDialog();
+                });
         addDrawerRow(body, QaiIconView.Icon.WATCH, QaiTheme.GREEN,
                 "Wear OS Watch App", "Install QAI-WearOS.apk on watch", () -> {
                     closeDrawer();
@@ -890,6 +915,9 @@ public class MainActivity extends Activity {
             drawerApiSubtitle.setText(apiServer.isRunning()
                     ? ("Live on " + OpenAiServer.getLocalIpAddress() + ":" + apiServer.getPort())
                     : "Local HTTP endpoint & Wear bridge");
+        }
+        if (drawerClusterSubtitle != null && clusterManager != null) {
+            drawerClusterSubtitle.setText(clusterManager.drawerSubtitle());
         }
     }
 
@@ -1251,6 +1279,329 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showClusterDialog() {
+        clusterManager.startDiscovery();
+        clusterManager.refreshAllPeersAsync();
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(12), dp(18), dp(10));
+
+        dlgClusterPool = new TextView(this);
+        dlgClusterPool.setBackground(QaiTheme.card(this, 0xFF0D1526, QaiTheme.BORDER_STRONG, 12));
+        dlgClusterPool.setPadding(dp(12), dp(10), dp(12), dp(10));
+        dlgClusterPool.setTextColor(QaiTheme.CYAN);
+        dlgClusterPool.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        dlgClusterPool.setLineSpacing(dp(3), 1f);
+        box.addView(dlgClusterPool, matchWrap());
+
+        /* Visual Cluster Spread / Workload Distribution Panel */
+        dlgClusterSpread = new LinearLayout(this);
+        dlgClusterSpread.setOrientation(LinearLayout.VERTICAL);
+        dlgClusterSpread.setBackground(QaiTheme.card(this, 0xFF0A111F, QaiTheme.BORDER, 12));
+        dlgClusterSpread.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams spLp = matchWrap();
+        spLp.topMargin = dp(8);
+        box.addView(dlgClusterSpread, spLp);
+
+        Switch offloadSw = new Switch(this);
+        offloadSw.setText("Spread prompts across loaded peers (round-robin)");
+        offloadSw.setTextColor(QaiTheme.TEXT_PRIMARY);
+        offloadSw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        offloadSw.setChecked(clusterManager.isOffloadEnabled());
+        offloadSw.setPadding(0, dp(12), 0, dp(8));
+        offloadSw.setOnCheckedChangeListener((b, checked) -> clusterManager.setOffloadEnabled(checked));
+        box.addView(offloadSw, matchWrap());
+
+        dlgClusterPeerHdr = new TextView(this);
+        dlgClusterPeerHdr.setTextColor(QaiTheme.TEXT_DIM);
+        dlgClusterPeerHdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        dlgClusterPeerHdr.setTypeface(Typeface.DEFAULT_BOLD);
+        dlgClusterPeerHdr.setPadding(0, dp(8), 0, dp(6));
+        box.addView(dlgClusterPeerHdr);
+
+        dlgClusterPeersList = new LinearLayout(this);
+        dlgClusterPeersList.setOrientation(LinearLayout.VERTICAL);
+        box.addView(dlgClusterPeersList, matchWrap());
+
+        LinearLayout addRow = new LinearLayout(this);
+        addRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = matchWrap();
+        arLp.topMargin = dp(8);
+
+        EditText peerIn = makeDarkInput("", "Add peer IP:Port (e.g. 192.168.1.42:8080)");
+        addRow.addView(peerIn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button btnAdd = QaiTheme.secondaryButton(this, "Add", QaiTheme.CYAN, QaiTheme.TEXT_PRIMARY);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bLp.leftMargin = dp(6);
+        btnAdd.setOnClickListener(v -> {
+            String raw = peerIn.getText().toString().trim();
+            if (raw.isEmpty()) return;
+            String host = raw;
+            int port = 8080;
+            int colon = raw.lastIndexOf(':');
+            if (colon > 0 && colon + 1 < raw.length()) {
+                host = raw.substring(0, colon).trim();
+                try { port = Integer.parseInt(raw.substring(colon + 1).trim()); }
+                catch (Exception ignored) { port = 8080; }
+            }
+            clusterManager.addPeer(host, port, savedApiKey);
+            peerIn.setText("");
+            refreshClusterDialogUi();
+            Toast.makeText(this, "Connecting to " + host + ":" + port + "...", Toast.LENGTH_SHORT).show();
+        });
+        addRow.addView(btnAdd, bLp);
+        box.addView(addRow, arLp);
+
+        refreshClusterDialogUi();
+
+        sv.addView(box);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Device Cluster")
+                .setView(sv)
+                .setNeutralButton(apiServer.isRunning() ? "Refresh" : "Start Bridge", null)
+                .setPositiveButton("Close", null);
+        dlgCluster = builder.create();
+        dlgCluster.setOnDismissListener(d -> {
+            dlgClusterPool = null;
+            dlgClusterSpread = null;
+            dlgClusterPeerHdr = null;
+            dlgClusterPeersList = null;
+            dlgCluster = null;
+        });
+        dlgCluster.show();
+
+        /* Keep dialog open when tapping Start Bridge / Refresh so user sees live connection */
+        Button neutralBtn = dlgCluster.getButton(AlertDialog.BUTTON_NEUTRAL);
+        if (neutralBtn != null) {
+            neutralBtn.setOnClickListener(v -> {
+                if (!apiServer.isRunning()) {
+                    toggleApiBridge(savedApiPort, savedApiKey);
+                    neutralBtn.setText("Refresh");
+                }
+                clusterManager.startDiscovery();
+                clusterManager.refreshAllPeersAsync();
+                refreshClusterDialogUi();
+                Toast.makeText(this, "Scanning & pinging cluster peers...", Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+
+    private void refreshClusterDialogUi() {
+        if (dlgClusterPool == null || dlgClusterPeerHdr == null || dlgClusterPeersList == null) return;
+
+        double totalRam = Qwen4Runtime.readDeviceRamGb();
+        double freeRam = Qwen4Runtime.readAvailableRamGb();
+        int hot = runtime.isReady() ? runtime.getHotExperts() : Qwen4Runtime.computeHotExperts(freeRam);
+        QaiClusterManager.ClusterPlan plan = clusterManager.buildClusterPlan(
+                runtime.isReady(), totalRam, freeRam, hot);
+
+        dlgClusterPool.setText("CLUSTER POOL\n" + plan.summary
+                + "\nThis node: " + DEVICE_SHORT
+                + "\nEndpoint: " + OpenAiServer.getLocalIpAddress() + ":" + savedApiPort
+                + " (" + (apiServer.isRunning() ? "Bridge ON" : "Bridge OFF") + ")");
+
+        if (dlgClusterSpread != null) {
+            renderClusterSpreadPanel(dlgClusterSpread, totalRam, hot, apiServer.getLastTokPerSec());
+        }
+
+        List<QaiClusterManager.Peer> peers = clusterManager.getPeers();
+        dlgClusterPeerHdr.setText("PAIRED PEERS (" + peers.size() + ")");
+        dlgClusterPeersList.removeAllViews();
+
+        if (peers.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("No peers found yet. Start Bridge on both phones (same Wi-Fi or hotspot) or add IP:Port below.");
+            empty.setTextColor(QaiTheme.TEXT_MUTED);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            empty.setPadding(0, 0, 0, dp(10));
+            dlgClusterPeersList.addView(empty);
+            return;
+        }
+
+        for (final QaiClusterManager.Peer p : peers) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackground(QaiTheme.card(this, 0xFF0A111F, p.online ? QaiTheme.GREEN : QaiTheme.BORDER, 10));
+            row.setPadding(dp(10), dp(8), dp(10), dp(8));
+            LinearLayout.LayoutParams rLp = matchWrap();
+            rLp.bottomMargin = dp(8);
+
+            TextView t1 = new TextView(this);
+            t1.setText(p.deviceName + "  (" + p.host + ":" + p.port + ")");
+            t1.setTextColor(p.online ? QaiTheme.GREEN : QaiTheme.TEXT_PRIMARY);
+            t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            t1.setTypeface(Typeface.DEFAULT_BOLD);
+            row.addView(t1);
+
+            TextView t2 = new TextView(this);
+            t2.setText(p.online
+                    ? String.format(Locale.US, "Connected · %dms · %.1f/%.1f GB free · %d experts · %s%s",
+                            p.rttMs, p.ramFreeGb, p.ramTotalGb, p.hotExperts,
+                            p.modelLoaded ? "Loaded" : "Unloaded",
+                            p.tokPerSec > 0 ? String.format(Locale.US, " · %.1f tok/s", p.tokPerSec) : "")
+                    : ((p.lastError != null && !p.lastError.isEmpty())
+                            ? ("Error: " + p.lastError)
+                            : "Not connected yet — tap Connect to ping"));
+            t2.setTextColor(p.online ? QaiTheme.TEXT_SECOND : QaiTheme.AMBER);
+            t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            t2.setPadding(0, dp(2), 0, dp(6));
+            row.addView(t2);
+
+            LinearLayout actRow = new LinearLayout(this);
+            actRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            Button btnPing = QaiTheme.secondaryButton(this, p.online ? "Ping" : "Connect",
+                    p.online ? QaiTheme.GREEN : QaiTheme.CYAN, QaiTheme.TEXT_PRIMARY);
+            btnPing.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            btnPing.setOnClickListener(v -> {
+                t2.setText("Connecting...");
+                t2.setTextColor(QaiTheme.CYAN);
+                clusterManager.refreshPeerAsync(p);
+            });
+            LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            pLp.rightMargin = dp(6);
+            actRow.addView(btnPing, pLp);
+
+            final String pKey = p.key();
+            Button btnRm = QaiTheme.secondaryButton(this, "Remove", QaiTheme.BORDER, QaiTheme.TEXT_MUTED);
+            btnRm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            btnRm.setOnClickListener(v -> {
+                clusterManager.removePeer(pKey);
+                refreshClusterDialogUi();
+                Toast.makeText(this, "Removed peer " + pKey, Toast.LENGTH_SHORT).show();
+            });
+            actRow.addView(btnRm, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            row.addView(actRow, matchWrap());
+            dlgClusterPeersList.addView(row, rLp);
+        }
+    }
+
+    private void renderClusterSpreadPanel(LinearLayout container, double localRamGb,
+                                          int localHot, double localTokPerSec) {
+        container.removeAllViews();
+
+        TextView hdr = new TextView(this);
+        hdr.setText("WORKLOAD & MEMORY SPREAD");
+        hdr.setTextColor(QaiTheme.TEXT_DIM);
+        hdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        hdr.setTypeface(Typeface.DEFAULT_BOLD);
+        hdr.setLetterSpacing(0.08f);
+        container.addView(hdr);
+
+        TextView mode = new TextView(this);
+        mode.setText("Mode: Load-Balanced Peer Offload · Single-stream TPS stays at the fastest single phone; concurrent requests scale across nodes.");
+        mode.setTextColor(QaiTheme.TEXT_MUTED);
+        mode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        mode.setPadding(0, dp(3), 0, dp(8));
+        container.addView(mode);
+
+        List<QaiClusterManager.Peer> peers = clusterManager.getPeers();
+        int totalHot = Math.max(1, localHot);
+        int totalReq = clusterManager.getLocalRequests();
+        int totalTok = clusterManager.getLocalTokens();
+        double totalRam = Math.max(0.1, localRamGb);
+
+        for (QaiClusterManager.Peer p : peers) {
+            if (!p.online) continue;
+            totalHot += p.hotExperts;
+            totalRam += p.ramTotalGb;
+            totalReq += p.requestsHandled;
+            totalTok += p.tokensGenerated;
+        }
+
+        /* Stacked horizontal bar showing expert / RAM share across nodes */
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(10));
+        barLp.bottomMargin = dp(8);
+
+        int[] colors = new int[] { QaiTheme.CYAN, QaiTheme.GREEN, 0xFF818CF8, QaiTheme.AMBER };
+        float localWeight = (float) Math.max(0.5, localHot);
+        View localSeg = new View(this);
+        localSeg.setBackgroundColor(colors[0]);
+        bar.addView(localSeg, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, localWeight));
+
+        int cIdx = 1;
+        for (QaiClusterManager.Peer p : peers) {
+            if (!p.online) continue;
+            View seg = new View(this);
+            seg.setBackgroundColor(colors[cIdx % colors.length]);
+            float w = (float) Math.max(0.5, p.hotExperts);
+            bar.addView(seg, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, w));
+            cIdx++;
+        }
+        container.addView(bar, barLp);
+
+        /* Per-node breakdown rows */
+        addSpreadRow(container, colors[0], APP_BRAND + " (Local)",
+                localHot, totalHot, localRamGb, totalRam,
+                clusterManager.getLocalRequests(), totalReq,
+                clusterManager.getLocalTokens(), totalTok, localTokPerSec);
+
+        cIdx = 1;
+        for (QaiClusterManager.Peer p : peers) {
+            if (!p.online) continue;
+            addSpreadRow(container, colors[cIdx % colors.length], p.deviceName,
+                    p.hotExperts, totalHot, p.ramTotalGb, totalRam,
+                    p.requestsHandled, totalReq,
+                    p.tokensGenerated, totalTok, p.tokPerSec);
+            cIdx++;
+        }
+    }
+
+    private void addSpreadRow(LinearLayout container, int dotColor, String name,
+                              int hot, int totalHot, double ram, double totalRam,
+                              int reqs, int totalReqs, int toks, int totalToks, double tps) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(4));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        View dot = new View(this);
+        dot.setBackground(circleBg(dotColor, 0));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dLp.rightMargin = dp(6);
+        top.addView(dot, dLp);
+
+        TextView label = new TextView(this);
+        label.setText(name);
+        label.setTextColor(QaiTheme.TEXT_PRIMARY);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        top.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView speed = new TextView(this);
+        speed.setText(tps > 0 ? String.format(Locale.US, "%.1f tok/s", tps) : "idle");
+        speed.setTextColor(dotColor);
+        speed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        top.addView(speed);
+        row.addView(top, matchWrap());
+
+        int expPct = (totalHot > 0) ? Math.round(100f * hot / totalHot) : 0;
+        int ramPct = (totalRam > 0) ? (int) Math.round(100.0 * ram / totalRam) : 0;
+        int reqPct = (totalReqs > 0) ? Math.round(100f * reqs / totalReqs) : 0;
+        TextView detail = new TextView(this);
+        detail.setText(String.format(Locale.US,
+                "RAM: %.0f GB (%d%%) · Experts: %d (%d%%) · Work: %d req / %d tok (%d%%)",
+                ram, ramPct, hot, expPct, reqs, toks, reqPct));
+        detail.setTextColor(QaiTheme.TEXT_DIM);
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        detail.setPadding(dp(13), dp(1), 0, 0);
+        row.addView(detail, matchWrap());
+
+        container.addView(row, matchWrap());
+    }
+
     private void showApiDialog() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1438,6 +1789,8 @@ public class MainActivity extends Activity {
                 .putInt("api_port", savedApiPort).putString("api_key", savedApiKey).apply();
         try {
             apiServer.start(savedApiPort, savedApiKey);
+            clusterManager.setLocalPort(savedApiPort);
+            clusterManager.startDiscovery();
             Intent fg = new Intent(this, QaiForegroundService.class)
                     .setAction(QaiForegroundService.ACTION_START)
                     .putExtra(QaiForegroundService.EXTRA_PORT, savedApiPort)
@@ -1625,6 +1978,44 @@ public class MainActivity extends Activity {
             return;
         }
 
+        final QaiClusterManager.Peer remotePeer = (pendingImageFile == null && clusterManager != null)
+                ? clusterManager.pickBestRemotePeer(runtime.isReady(), apiServer.getLastTokPerSec(), generating)
+                : null;
+        if (remotePeer != null) {
+            generating = true;
+            sendIcon.setIcon(QaiIconView.Icon.STOP);
+            btnSendWrap.setBackground(circleBg(QaiTheme.RED, 0));
+            faceView.setState(QaiFaceView.STATE_THINKING);
+            faceCaption.setText("Asking " + remotePeer.deviceName + "...");
+            faceMeta.setText(remotePeer.host + ":" + remotePeer.port);
+            addBubble(text, true);
+            chatHistory.add(new ChatExporter.ChatTurn("You", text, null, null));
+            final BubbleViews rb = addBubble("Routing to cluster peer " + remotePeer.deviceName + "...", false);
+            final String sysP = "You are " + APP_BRAND + ", a concise local AI assistant on a " + DEVICE_FULL + ".";
+            executor.execute(() -> {
+                QaiClusterManager.RemoteReply rr = clusterManager.inferOnPeer(remotePeer, sysP, text, 512);
+                runOnUiThread(() -> {
+                    if (rr.ok) {
+                        String meta = String.format(Locale.US, "Cluster: %s · %.1f tok/s · %dms",
+                                rr.deviceName, rr.tokPerSec, rr.rttMs);
+                        rb.body.setText(rr.reply);
+                        rb.meta.setText(meta);
+                        faceCaption.setText(rr.reply);
+                        faceMeta.setText(meta);
+                        chatHistory.add(new ChatExporter.ChatTurn("Assistant", rr.reply, null, meta));
+                        finishGenUi();
+                        speakText(rr.reply);
+                    } else {
+                        rb.body.setText("Cluster peer error: " + rr.error);
+                        rb.body.setTextColor(QaiTheme.RED);
+                        faceCaption.setText("Peer unreachable");
+                        finishGenUi();
+                    }
+                });
+            });
+            return;
+        }
+
         if (!runtime.isReady()) {
             Toast.makeText(this, "Loading Qwen4-35B-A3B first...", Toast.LENGTH_SHORT).show();
             onLoadOrGrantClick();
@@ -1730,6 +2121,12 @@ public class MainActivity extends Activity {
                     final String reply = tr.matched ? tr.summary : (t.isEmpty() ? "(empty response)" : t);
                     final String meta = String.format(Locale.US, "%.1f tok/s · %d tok%s",
                             st.tokPerSec(), st.generatedTokens, wasCancelled ? " (stopped)" : "");
+                    if (!wasCancelled && st.tokPerSec() > 0.0) {
+                        apiServer.recordMeasuredTokPerSec(st.tokPerSec());
+                    }
+                    if (!wasCancelled && st.generatedTokens > 0 && clusterManager != null) {
+                        clusterManager.recordLocalGeneration(st.generatedTokens);
+                    }
                     chatHistory.add(new ChatExporter.ChatTurn("Assistant", reply, null, meta));
 
                     runOnUiThread(() -> {
@@ -2027,6 +2424,7 @@ public class MainActivity extends Activity {
         super.onDestroy();
         if (speechRecognizer != null) speechRecognizer.destroy();
         if (tts != null) { tts.stop(); tts.shutdown(); }
+        if (clusterManager != null) clusterManager.shutdown();
         apiServer.stop();
         imageRuntime.cancel();
         runtime.stop();
